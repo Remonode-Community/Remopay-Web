@@ -67,7 +67,7 @@
 - ✅ High contrast ratio (4.5:1 minimum)
 
 ## API Endpoints
-- Base URL: `https://gateway.remonode.com/remopay/api/v1`
+- Base URL: `https://api.remopay.remonode.com/api/v1`
 - Authentication: Bearer token
 - Response Format: JSON with `success`, `message`, `data` fields
 

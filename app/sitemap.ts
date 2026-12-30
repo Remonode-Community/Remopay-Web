@@ -1,7 +1,6 @@
 import { MetadataRoute } from 'next';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'https://gateway.remonode.com/remopay/api/v1';
+import { API_BASE_URL } from '@/lib/api-config';
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://remopay.remonode.com';
 
 /** Fetch a public API JSON payload with ISR revalidation (1h). */

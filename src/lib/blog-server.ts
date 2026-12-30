@@ -12,8 +12,7 @@ import type {
   BlogTag,
 } from '@/types/blog.types';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'https://gateway.remonode.com/remopay/api/v1';
+import { API_BASE_URL } from '@/lib/api-config';
 
 export interface PublicPostData {
   post: BlogPost;
