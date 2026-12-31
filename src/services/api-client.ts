@@ -338,10 +338,14 @@ class ApiClient {
 
   private formatError(error: AxiosError): ApiResponse {
     const response = error.response?.data as any;
+    const code = response?.code || response?.error_code;
     return {
       success: false,
       message: response?.message || error.message || 'An error occurred',
-      error_code: response?.error_code || 'UNKNOWN_ERROR',
+      error_code: response?.error_code || response?.code || 'UNKNOWN_ERROR',
+      ...(code ? { code } : {}),
+      ...(response?.data !== undefined ? { data: response.data } : {}),
+      ...(error.response?.status !== undefined ? { status: error.response.status } : {}),
       errors: response?.errors,
     };
   }

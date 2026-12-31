@@ -10,6 +10,10 @@ export interface ApiResponse<T = any> {
   success: boolean;
   message: string;
   data?: T;
+  /** Backend error code (e.g. PIN_NOT_SET, INVALID_PIN, PIN_LOCKED) */
+  code?: string;
+  /** HTTP status of the failed request when available */
+  status?: number;
   error_code?: string;
   errors?: Record<string, string[]>;
   pagination?: PaginationMeta;

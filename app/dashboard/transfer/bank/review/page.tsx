@@ -18,12 +18,14 @@ import { TransferSummary } from '@/components/shared/TransferSummary';
 import { BankTransferFormData, TransferType } from '@/types/transfer.types';
   import { Wallet } from '@/types/api.types';
 import { formatAmount } from '@/utils/transfer.utils';
-import { CheckCircle, Loader, AlertCircle, Copy } from 'lucide-react';
+import { PIN_SETUP_ROUTE } from '@/utils/pin-error.utils';
+import { CheckCircle, Loader, AlertCircle, ArrowRight, Copy } from 'lucide-react';
 
 export default function BankTransferReviewPage() {
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, pinStatus } = useAuthStore();
   const { addToast, setIsLoading } = useUIStore();
+  const hasPIN = !!(pinStatus?.has_pin);
   const { submitTransfer, restoreFormData } = useBankTransfer({
     onSuccess: (response) => {
       setShowSuccess(true);
@@ -230,6 +232,30 @@ export default function BankTransferReviewPage() {
             )}
 
 
+            {!hasPIN && (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="mt-0.5 text-amber-600" size={22} />
+                  <div className="flex-1">
+                    <p className="text-sm font-extrabold text-amber-900">
+                      Set up your Transaction PIN
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-amber-800">
+                      You haven&apos;t set a transaction PIN yet. You&apos;ll need one
+                      to authorize this bank transfer. Set one up first to continue.
+                    </p>
+                    <button
+                      onClick={() => router.push(PIN_SETUP_ROUTE)}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900 transition-colors hover:bg-amber-200"
+                    >
+                      Set Up PIN First
+                      <ArrowRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Action Buttons */}
             <div className="flex gap-3">
               <Button
@@ -242,11 +268,11 @@ export default function BankTransferReviewPage() {
               </Button>
               <Button
                 onClick={() => setShowPINModal(true)}
-                disabled={isProcessing}
+                disabled={isProcessing || !hasPIN}
                 isLoading={isProcessing}
-                className="flex-1"
+                className="flex-1 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                Confirm & Pay
+                {!hasPIN ? 'PIN Required to Continue' : 'Confirm & Pay'}
               </Button>
             </div>
           </div>

@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { PINSetupModal } from './shared/PINSetupModal';
 import { pinService } from '@/services/pin.service';
 import { useAlert } from '@/hooks/useAlert';
+import { isPinNotSetError } from '@/utils/pin-error.utils';
 
 /**
  * PINSetupEnforcer Component
@@ -77,12 +78,23 @@ export function PINSetupEnforcer({ showForNewUsers = true, children }: PINSetupE
   // Check current PIN status from backend
   const checkPinStatus = async () => {
     try {
-      // Call verify endpoint to check status
-      // If PIN not set, it will return PIN_NOT_SET error
-      // We can catch that to determine PIN status
-      await pinService.verifyPin('0000');
+      const response = await pinService.getPINStatus();
+      const status = response?.data;
+
+      if (!status) return;
+
+      setPinStatus({
+        has_pin: !!status.has_pin,
+        is_locked: !!status.is_locked,
+        failed_attempts: status.failed_attempts ?? 0,
+        remaining_seconds: status.remaining_seconds ?? undefined,
+      });
+
+      if (!status.has_pin && showForNewUsers) {
+        setShowPINModal(true);
+      }
     } catch (error: any) {
-      if (error?.response?.data?.code === 'PIN_NOT_SET') {
+      if (isPinNotSetError(error)) {
         // User doesn't have PIN
         setPinStatus({
           has_pin: false,
@@ -93,17 +105,11 @@ export function PINSetupEnforcer({ showForNewUsers = true, children }: PINSetupE
         if (showForNewUsers) {
           setShowPINModal(true);
         }
-      } else if (error?.response?.data?.code === 'PIN_LOCKED') {
+      } else if (error?.code === 'PIN_LOCKED') {
         setPinStatus({
           has_pin: true,
           is_locked: true,
-          remaining_seconds: error?.response?.data?.remaining_seconds,
-        });
-      } else {
-        // PIN is set
-        setPinStatus({
-          has_pin: true,
-          is_locked: false,
+          remaining_seconds: error?.data?.remaining_seconds,
         });
       }
     }

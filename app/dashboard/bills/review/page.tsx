@@ -27,6 +27,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/auth.store';
 import { paymentService } from '@/services/payment.service';
 import { formatCurrency } from '@/utils/format.utils';
+import { isPinNotSetError, PIN_NOT_SET_MESSAGE } from '@/utils/pin-error.utils';
 
 interface ElectricityFormData {
   serviceID: string;
@@ -51,7 +52,7 @@ type TransactionStatus = 'idle' | 'processing' | 'success' | 'error';
 export default function ElectricityReviewPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { pinStatus } = useAuthStore();
+  const { pinStatus, setPinStatus } = useAuthStore();
   const { success, error: alertError } = useAlert();
   const { execute } = useApi();
 
@@ -230,6 +231,18 @@ export default function ElectricityReviewPage() {
       setShowPINModal(false);
       setTransactionStatus('error');
 
+      // Handle transaction PIN not set
+      if (isPinNotSetError(error)) {
+        setPinStatus({
+          has_pin: false,
+          is_locked: false,
+          failed_attempts: 0,
+        });
+        setErrorMessage(PIN_NOT_SET_MESSAGE);
+        alertError(PIN_NOT_SET_MESSAGE);
+        return;
+      }
+
       // Check if there's an originalMessage from backend (idempotency errors)
       if (error.originalMessage) {
         setErrorMessage(error.originalMessage);
@@ -254,12 +267,6 @@ export default function ElectricityReviewPage() {
         )} minutes.`;
         setErrorMessage(lockMsg);
         alertError(lockMsg);
-        return;
-      }
-
-      if (error.code === 'PIN_NOT_SET') {
-        setErrorMessage('Please set your PIN in settings before making payments.');
-        alertError('Please set your PIN in settings before making payments.');
         return;
       }
 

@@ -26,6 +26,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { formatCurrency } from '@/utils/format.utils';
+import { isPinNotSetError, PIN_NOT_SET_MESSAGE } from '@/utils/pin-error.utils';
 
 interface TVFormData {
   provider: string;
@@ -52,7 +53,7 @@ type PaymentMethod = 'wallet' | 'card' | 'bank_transfer';
 export default function TVReviewPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { pinStatus } = useAuthStore();
+  const { pinStatus, setPinStatus } = useAuthStore();
   const { addToast } = useUIStore();
 
   const [formData, setFormData] = useState<TVFormData | null>(null);
@@ -204,6 +205,20 @@ export default function TVReviewPage() {
         return;
       }
 
+      if (isPinNotSetError(response)) {
+        setPinStatus({
+          has_pin: false,
+          is_locked: false,
+          failed_attempts: 0,
+        });
+        setTransactionStatus('error');
+        addToast({
+          message: PIN_NOT_SET_MESSAGE,
+          type: 'error',
+        });
+        return;
+      }
+
       setTransactionStatus('error');
       addToast({
         message:
@@ -211,7 +226,21 @@ export default function TVReviewPage() {
           'Payment failed. Please try again or use a different payment method.',
         type: 'error',
       });
-    } catch {
+    } catch (error: any) {
+      if (isPinNotSetError(error)) {
+        setPinStatus({
+          has_pin: false,
+          is_locked: false,
+          failed_attempts: 0,
+        });
+        setTransactionStatus('error');
+        addToast({
+          message: PIN_NOT_SET_MESSAGE,
+          type: 'error',
+        });
+        return;
+      }
+
       setTransactionStatus('error');
       addToast({
         message: 'An error occurred during payment. Please try again.',

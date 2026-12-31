@@ -20,6 +20,7 @@ import {
   maskAccountNumber,
   extractErrorMessage,
 } from '@/utils/transfer.utils';
+import { isPinNotSetError, PIN_NOT_SET_MESSAGE } from '@/utils/pin-error.utils';
 
 interface UseBankTransferOptions {
   onSuccess?: (response: BankTransferResponse) => void;
@@ -275,24 +276,33 @@ export const useBankTransfer = (options?: UseBankTransferOptions) => {
         // The backend will return cached response instead of processing again
         const errorMsg = extractErrorMessage(error);
         setTransferError(errorMsg);
+        const status = error.status || error.response?.status;
 
         // Handle specific error cases
-        if (error.response?.status === 429) {
+        if (isPinNotSetError(error)) {
+          useAuthStore.getState().setPinStatus({
+            has_pin: false,
+            is_locked: false,
+            failed_attempts: 0,
+          });
+          setTransferError(PIN_NOT_SET_MESSAGE);
+          addToast({ type: 'error', message: PIN_NOT_SET_MESSAGE });
+        } else if (status === 429) {
           // PIN locked
-          const lockData = error.response?.data?.data;
+          const lockData = error.data || error.response?.data?.data;
           addToast({
             type: 'error',
             message: `PIN is locked. Try again in ${lockData?.remaining_seconds || 30} seconds.`,
           });
-        } else if (error.response?.status === 401) {
+        } else if (status === 401) {
           // Invalid PIN
-          const failedAttempts = error.response?.data?.data?.failed_attempts || 0;
+          const failedAttempts = error.data?.failed_attempts || error.response?.data?.data?.failed_attempts || 0;
           const remaining = 3 - failedAttempts;
           addToast({
             type: 'error',
             message: `Invalid PIN. You have ${remaining} attempt${remaining !== 1 ? 's' : ''} remaining.`,
           });
-        } else if (error.response?.status === 500) {
+        } else if (status === 500) {
           addToast({
             type: 'error',
             message: 'Transfer service temporarily unavailable. Please try again later.',

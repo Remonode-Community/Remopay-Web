@@ -23,6 +23,7 @@ import {
   extractErrorMessage,
   extractFieldErrors,
 } from '@/utils/transfer.utils';
+import { isPinNotSetError, PIN_NOT_SET_MESSAGE } from '@/utils/pin-error.utils';
 
 interface UseTransferOptions {
   onSuccess?: (response: RemopayTransferResponse) => void;
@@ -256,18 +257,27 @@ export const useTransfer = (options?: UseTransferOptions) => {
       } catch (error: any) {
         const errorMsg = extractErrorMessage(error);
         setTransferError(errorMsg);
+        const status = error.status || error.response?.status;
 
         // Handle specific error cases
-        if (error.response?.status === 429) {
+        if (isPinNotSetError(error)) {
+          useAuthStore.getState().setPinStatus({
+            has_pin: false,
+            is_locked: false,
+            failed_attempts: 0,
+          });
+          setTransferError(PIN_NOT_SET_MESSAGE);
+          addToast({ type: 'error', message: PIN_NOT_SET_MESSAGE });
+        } else if (status === 429) {
           // PIN locked
-          const lockData = error.response?.data?.data;
+          const lockData = error.data || error.response?.data?.data;
           addToast({
             type: 'error',
             message: `PIN is locked. Try again in ${lockData?.remaining_seconds || 30} seconds.`,
           });
-        } else if (error.response?.status === 401) {
+        } else if (status === 401) {
           // Invalid PIN
-          const failedAttempts = error.response?.data?.data?.failed_attempts || 0;
+          const failedAttempts = error.data?.failed_attempts || error.response?.data?.data?.failed_attempts || 0;
           const remaining = 3 - failedAttempts;
           addToast({
             type: 'error',

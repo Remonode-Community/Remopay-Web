@@ -25,6 +25,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { formatCurrency } from '@/utils/format.utils';
+import { isPinNotSetError, PIN_NOT_SET_MESSAGE } from '@/utils/pin-error.utils';
 
 interface FormData {
   provider: string;
@@ -39,7 +40,7 @@ type PaymentMethod = 'wallet' | 'card' | 'bank_transfer';
 export default function AirtimeReviewPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const { pinStatus } = useAuthStore();
+  const { pinStatus, setPinStatus } = useAuthStore();
   const { addToast } = useUIStore();
 
   const [formData, setFormData] = useState<FormData | null>(null);
@@ -149,6 +150,21 @@ export default function AirtimeReviewPage() {
       setTransactionStatus('error');
       setIsProcessing(false);
 
+      // Handle transaction PIN not set
+      if (isPinNotSetError(error)) {
+        setPinStatus({
+          has_pin: false,
+          is_locked: false,
+          failed_attempts: 0,
+        });
+        setErrorMessage(PIN_NOT_SET_MESSAGE);
+        addToast({
+          message: PIN_NOT_SET_MESSAGE,
+          type: 'error',
+        });
+        return;
+      }
+
       // Check if there's an originalMessage from backend (idempotency errors)
       if (error.originalMessage) {
         setErrorMessage(error.originalMessage);
@@ -180,15 +196,6 @@ export default function AirtimeReviewPage() {
         setErrorMessage(lockMsg);
         addToast({
           message: lockMsg,
-          type: 'error',
-        });
-        return;
-      }
-
-      if (error.code === 'PIN_NOT_SET') {
-        setErrorMessage('Please set your PIN in settings before making payments.');
-        addToast({
-          message: 'Please set your PIN in settings before making payments.',
           type: 'error',
         });
         return;

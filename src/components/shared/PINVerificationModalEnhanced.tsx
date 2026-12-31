@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Clock, AlertCircle, CheckCircle2, Lock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, Clock, AlertCircle, CheckCircle2, Lock } from 'lucide-react';
 import { Button } from './Button';
 import { Modal } from './Modal';
+import { useAuthStore } from '@/store/auth.store';
+import { isPinNotSetError, PIN_SETUP_ROUTE } from '@/utils/pin-error.utils';
 
 interface PINVerificationModalEnhancedProps {
   isOpen: boolean;
@@ -13,6 +16,8 @@ interface PINVerificationModalEnhancedProps {
   title?: string;
   description?: string;
   maxAttempts?: number;
+  /** Force the "PIN not set" prompt with the setup CTA instead of PIN entry */
+  pinNotSet?: boolean;
 }
 
 export const PINVerificationModalEnhanced: React.FC<PINVerificationModalEnhancedProps> = ({
@@ -23,11 +28,16 @@ export const PINVerificationModalEnhanced: React.FC<PINVerificationModalEnhanced
   title = 'Verify PIN',
   description = 'Enter your 4-digit PIN to confirm this transaction',
   maxAttempts = 3,
+  pinNotSet = false,
 }) => {
+  const router = useRouter();
+  const storePinStatus = useAuthStore((state) => state.pinStatus);
+  const effectivePinNotSet = pinNotSet || storePinStatus?.has_pin === false;
   const [pin, setPin] = useState(['', '', '', '']);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
+  const [isPinNotSet, setIsPinNotSet] = useState(false);
   const [lockdownCountdown, setLockdownCountdown] = useState(0);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
@@ -54,9 +64,12 @@ export const PINVerificationModalEnhanced: React.FC<PINVerificationModalEnhanced
       setPin(['', '', '', '']);
       setError('');
       setSuccess(false);
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      setIsPinNotSet(effectivePinNotSet);
+      if (!effectivePinNotSet) {
+        setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      }
     }
-  }, [isOpen, isLocked]);
+  }, [isOpen, isLocked, effectivePinNotSet]);
 
   const handlePinChange = (index: number, value: string) => {
     if (!/^\d*$/.test(value)) return;
@@ -127,8 +140,10 @@ export const PINVerificationModalEnhanced: React.FC<PINVerificationModalEnhanced
         } else {
           setError(err.message || 'Invalid PIN. Please try again.');
         }
-      } else if (err.code === 'PIN_NOT_SET' || err.status === 400) {
-        setError('PIN not set. Please configure your PIN in settings.');
+      } else if (isPinNotSetError(err)) {
+        setIsPinNotSet(true);
+        setPin(['', '', '', '']);
+        return;
       } else {
         setError(err.message || 'Invalid PIN. Please try again.');
       }
@@ -177,6 +192,41 @@ export const PINVerificationModalEnhanced: React.FC<PINVerificationModalEnhanced
           </div>
         )}
 
+        {/* PIN Not Set State */}
+        {isPinNotSet && !isLocked && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-[12px] border border-amber-200 bg-amber-50 p-4">
+              <AlertCircle className="mt-0.5 flex-shrink-0 text-amber-600" size={20} />
+              <div>
+                <p className="text-sm font-semibold text-amber-900">
+                  Transaction PIN not set
+                </p>
+                <p className="mt-1 text-xs leading-5 text-amber-800">
+                  You haven&apos;t set a transaction PIN yet. You need one to
+                  authorize payments, transfers, and other sensitive actions.
+                </p>
+              </div>
+            </div>
+
+            <Button
+              fullWidth
+              onClick={() => router.push(PIN_SETUP_ROUTE)}
+              className="inline-flex items-center justify-center gap-2 rounded-[12px]"
+            >
+              Set Up PIN First
+              <ArrowRight size={16} />
+            </Button>
+            <Button
+              fullWidth
+              variant="secondary"
+              onClick={onClose}
+              className="rounded-[12px]"
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
+
         {/* Locked State */}
         {isLocked && (
           <div className="mb-6 space-y-4">
@@ -211,8 +261,8 @@ export const PINVerificationModalEnhanced: React.FC<PINVerificationModalEnhanced
           </div>
         )}
 
-        {/* PIN Input (only when not locked) */}
-        {!isLocked && !success && (
+        {/* PIN Input (only when not locked and PIN is set) */}
+        {!isLocked && !success && !isPinNotSet && (
           <>
             <div className="mb-8">
               <label className="block text-sm font-semibold text-[#111827] mb-4">

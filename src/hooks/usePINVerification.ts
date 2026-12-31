@@ -19,6 +19,7 @@ interface PINVerificationState {
   error: string | null;
   isPinLocked: boolean;
   lockoutCountdown: number | null;
+  showPinSetupPrompt: boolean;
 }
 
 /**
@@ -57,6 +58,7 @@ export function usePINVerification() {
     error: null,
     isPinLocked: false,
     lockoutCountdown: null,
+    showPinSetupPrompt: false,
   });
 
   const [options, setOptions] = useState<PINVerificationOptions | null>(null);
@@ -66,9 +68,14 @@ export function usePINVerification() {
    */
   const checkPINSetup = useCallback((): boolean => {
     if (!pinStatus?.has_pin) {
-      showError('Transaction PIN is required. Please set one up in Settings > Transaction PIN');
-      // You can optionally redirect to PIN settings here
-      // router.push('/dashboard/settings/pin');
+      setState((prev) => ({
+        ...prev,
+        showModal: false,
+        showPinSetupPrompt: true,
+      }));
+      showError(
+        'You have not set a transaction PIN yet. Please set one up to continue.'
+      );
       return false;
     }
     return true;
@@ -95,6 +102,7 @@ export function usePINVerification() {
           error: `Your PIN is locked. Try again in ${Math.ceil(remainingSeconds / 60)} minutes.`,
           isPinLocked: true,
           lockoutCountdown: remainingSeconds > 0 ? remainingSeconds : null,
+          showPinSetupPrompt: false,
         });
         opts.onError?.(new Error('PIN_LOCKED'));
         return;
@@ -108,6 +116,7 @@ export function usePINVerification() {
         error: null,
         isPinLocked: false,
         lockoutCountdown: null,
+        showPinSetupPrompt: false,
       });
     },
     [pinStatus?.is_locked, pinStatus?.remaining_seconds, isPinLocked, checkPINSetup]
@@ -134,6 +143,7 @@ export function usePINVerification() {
           error: null,
           isPinLocked: false,
           lockoutCountdown: null,
+          showPinSetupPrompt: false,
         });
       } catch (error: any) {
         // Handle different error scenarios
@@ -145,6 +155,7 @@ export function usePINVerification() {
             error: `Your PIN is locked. Try again in ${Math.ceil(remainingSeconds / 60)} minutes.`,
             isPinLocked: true,
             lockoutCountdown: remainingSeconds,
+            showPinSetupPrompt: false,
           });
         } else if (error.code === 'INVALID_PIN') {
           const remaining = error.data?.remaining_attempts;
@@ -157,6 +168,7 @@ export function usePINVerification() {
               error: message,
               isPinLocked: true,
               lockoutCountdown: 1800,
+              showPinSetupPrompt: false,
             });
           } else if (remaining === 1) {
             message = `Invalid PIN. 1 attempt remaining.`;
@@ -166,6 +178,7 @@ export function usePINVerification() {
               error: message,
               isPinLocked: false,
               lockoutCountdown: null,
+              showPinSetupPrompt: false,
             });
           } else {
             message = `Invalid PIN. ${remaining} attempts remaining.`;
@@ -175,8 +188,18 @@ export function usePINVerification() {
               error: message,
               isPinLocked: false,
               lockoutCountdown: null,
+              showPinSetupPrompt: false,
             });
           }
+        } else if (error.code === 'PIN_NOT_SET') {
+          setState({
+            showModal: false,
+            isVerifying: false,
+            error: "You haven't set a transaction PIN yet. Please set one up to continue.",
+            isPinLocked: false,
+            lockoutCountdown: null,
+            showPinSetupPrompt: true,
+          });
         } else {
           setState({
             showModal: true,
@@ -184,6 +207,7 @@ export function usePINVerification() {
             error: error.message || 'PIN verification failed. Please try again.',
             isPinLocked: false,
             lockoutCountdown: null,
+            showPinSetupPrompt: false,
           });
         }
         options?.onError?.(error);
@@ -204,14 +228,20 @@ export function usePINVerification() {
       error: null,
       isPinLocked: false,
       lockoutCountdown: null,
+      showPinSetupPrompt: false,
     });
     options?.onCancel?.();
   }, [options]);
+
+  const closePinSetupPrompt = useCallback(() => {
+    setState((prev) => ({ ...prev, showPinSetupPrompt: false }));
+  }, []);
 
   return {
     ...state,
     openPINVerification,
     closePINVerification,
+    closePinSetupPrompt,
     handlePINVerify,
     hasPIN: !!pinStatus?.has_pin,
   };

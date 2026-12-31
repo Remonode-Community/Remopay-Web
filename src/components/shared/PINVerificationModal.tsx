@@ -1,8 +1,11 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Lock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, ArrowRight, Lock } from 'lucide-react';
 import { Button } from './Button';
+import { useAuthStore } from '@/store/auth.store';
+import { isPinNotSetError, PIN_SETUP_ROUTE } from '@/utils/pin-error.utils';
 
 interface PINVerificationModalProps {
   isOpen: boolean;
@@ -11,6 +14,8 @@ interface PINVerificationModalProps {
   isLoading?: boolean;
   title?: string;
   description?: string;
+  /** Force the "PIN not set" prompt with the setup CTA instead of PIN entry */
+  pinNotSet?: boolean;
 }
 
 export const PINVerificationModal: React.FC<PINVerificationModalProps> = ({
@@ -20,19 +25,27 @@ export const PINVerificationModal: React.FC<PINVerificationModalProps> = ({
   isLoading = false,
   title = 'Verify Transaction',
   description = 'Enter your 4-digit PIN to confirm and complete this transaction',
+  pinNotSet = false,
 }) => {
+  const router = useRouter();
+  const storePinStatus = useAuthStore((state) => state.pinStatus);
+  const effectivePinNotSet = pinNotSet || storePinStatus?.has_pin === false;
   const [pin, setPin] = useState(['', '', '', '']);
   const [error, setError] = useState('');
+  const [isPinNotSet, setIsPinNotSet] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
     if (isOpen) {
       setPin(['', '', '', '']);
       setError('');
+      setIsPinNotSet(effectivePinNotSet);
       // Focus first input when modal opens
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      if (!effectivePinNotSet) {
+        setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, effectivePinNotSet]);
 
   const handlePinChange = (index: number, value: string) => {
     // Only allow digits
@@ -84,8 +97,10 @@ export const PINVerificationModal: React.FC<PINVerificationModalProps> = ({
       } else if (err.code === 'PIN_LOCKED') {
         const mins = Math.ceil((err.data?.remaining_seconds || 1800) / 60);
         setError(`Your PIN is locked. Try again in ${mins} minute${mins === 1 ? '' : 's'}.`);
-      } else if (err.code === 'PIN_NOT_SET') {
-        setError('PIN not set. Please configure your PIN in settings.');
+      } else if (isPinNotSetError(err)) {
+        setIsPinNotSet(true);
+        setPin(['', '', '', '']);
+        return;
       } else {
         setError(err.message || 'Invalid PIN. Please try again.');
       }
@@ -105,10 +120,57 @@ export const PINVerificationModal: React.FC<PINVerificationModalProps> = ({
 
   const pinComplete = pin.every((digit) => digit !== '');
 
+  if (isPinNotSet) {
+    return (
+      <div className="fixed inset-0 backdrop-blur-sm bg-black/40 flex items-center justify-center z-50">
+        <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-8">
+          <div className="mb-5 flex justify-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+              <AlertCircle className="text-amber-600" size={28} />
+            </div>
+          </div>
+
+          <h2 className="text-2xl font-extrabold text-center text-gray-900 mb-3">
+            Set Up Your Transaction PIN
+          </h2>
+
+          <p className="text-gray-600 text-center text-sm leading-6 mb-6">
+            You haven&apos;t set a transaction PIN yet. A 4-digit PIN is required
+            to authorize payments, transfers, and other sensitive actions.
+          </p>
+
+          <div className="flex flex-col gap-3 mb-5">
+            <Button
+              fullWidth
+              onClick={() => router.push(PIN_SETUP_ROUTE)}
+              className="rounded-xl text-white h-12 font-semibold bg-[#d71927] hover:bg-[#b81420] inline-flex items-center justify-center gap-2"
+            >
+              Set Up PIN First
+              <ArrowRight size={16} />
+            </Button>
+            <Button
+              variant="secondary"
+              fullWidth
+              onClick={onClose}
+              className="rounded-xl h-12 font-semibold"
+            >
+              Cancel
+            </Button>
+          </div>
+
+          <p className="text-xs text-gray-500 text-center">
+            <Lock className="inline mr-1" size={12} />
+            Your PIN is required for all transactions and is never shared
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 backdrop-blur-sm bg-black/40 flex items-center justify-center z-50">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md mx-4 p-8">
-      
+        
 
         {/* Title */}
         <h2 className="text-2xl font-extrabold text-center text-gray-900 mb-3">{title}</h2>

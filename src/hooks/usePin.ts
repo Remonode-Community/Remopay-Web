@@ -85,8 +85,15 @@ export function usePin() {
 
       // Handle PIN not set
       if (response?.code === 'PIN_NOT_SET') {
-        alertError('You must set a PIN first');
-        throw new Error('PIN_NOT_SET');
+        setStorePinStatus({
+          has_pin: false,
+          is_locked: false,
+          failed_attempts: 0,
+        });
+        alertError('You have not set a transaction PIN yet. Please set one up to continue.');
+        const pinNotSetError: any = new Error('PIN_NOT_SET');
+        pinNotSetError.code = 'PIN_NOT_SET';
+        throw pinNotSetError;
       }
 
       // Handle invalid PIN
@@ -110,11 +117,18 @@ export function usePin() {
         throw new Error(response?.message || 'PIN verification failed');
       }
     } catch (err: any) {
+      if (err?.code === 'PIN_NOT_SET') {
+        setStorePinStatus({
+          has_pin: false,
+          is_locked: false,
+          failed_attempts: 0,
+        });
+      }
       throw err;
     } finally {
       setIsVerifyingPin(false);
     }
-  }, [alertError]);
+  }, [alertError, setStorePinStatus]);
 
   // Check if PIN is set (can be called on page load or after login)
   const checkPinStatus = useCallback((status: PINStatus) => {

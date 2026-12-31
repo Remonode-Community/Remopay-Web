@@ -5,6 +5,7 @@
  * Change the boolean values to enable or disable features.
  */
 
+
 export const FEATURES = {
   /**
    * PHONE_VERIFICATION_ENABLED
